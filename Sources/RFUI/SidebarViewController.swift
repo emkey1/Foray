@@ -399,7 +399,7 @@ extension SidebarViewController: NSOutlineViewDataSource, NSOutlineViewDelegate 
 }
 
 /// Sidebar outline with right-click menus.
-final class SidebarOutlineView: NSOutlineView {
+final class SidebarOutlineView: RecyclingOutlineView {
     weak var owner: SidebarViewController?
 
     override func menu(for event: NSEvent) -> NSMenu? {

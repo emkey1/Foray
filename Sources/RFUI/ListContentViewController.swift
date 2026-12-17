@@ -464,7 +464,7 @@ extension ListContentViewController: NSOutlineViewDataSource, NSOutlineViewDeleg
 }
 
 /// Outline subclass: Space for Quick Look, context menus via the host.
-final class BrowserOutlineView: NSOutlineView {
+final class BrowserOutlineView: RecyclingOutlineView {
     weak var owner: ListContentViewController?
 
     override func keyDown(with event: NSEvent) {
