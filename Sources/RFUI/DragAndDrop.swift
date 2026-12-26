@@ -66,17 +66,24 @@ enum DragAndDrop {
         if urls.isEmpty {
             let receivers = promises(info)
             guard !receivers.isEmpty else { return false }
-            for receiver in receivers {
-                receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { _, error in
-                    guard let error else { return }
-                    DispatchQueue.main.async { NSApp.presentError(error) }
-                }
-            }
+            receive(receivers, in: folder)
             return true
         }
         guard !op.isEmpty, !urls.isEmpty else { return false }
         FileOperationsUI.shared.submit(op == .copy ? .copy(urls, to: folder) : .move(urls, to: folder), from: state)
         return true
+    }
+
+    /// Has the source app write its promised files into `folder`.
+    static func receive(_ receivers: [NSFilePromiseReceiver], in folder: URL) {
+        for receiver in receivers {
+            // @Sendable, because it's called on `promiseQueue`: without it Swift takes the closure for
+            // main-thread code, like the rest of this type, and stops the app when it's called.
+            receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: promiseQueue) { @Sendable _, error in
+                guard let error else { return }
+                DispatchQueue.main.async { NSApp.presentError(error) }
+            }
+        }
     }
 
     /// Items dragged to the Trash in the Dock come back with a .delete operation.

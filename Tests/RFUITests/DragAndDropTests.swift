@@ -39,6 +39,27 @@ final class FakeDrag: NSObject, NSDraggingInfo {
     func resetSpringLoading() {}
 }
 
+/// Stands in for a promised file (a photo dragged from Photos): like the real one, it reports each
+/// file on the queue it's given, not on the main thread.
+final class FakePromise: NSFilePromiseReceiver {
+    override func receivePromisedFiles(atDestination destinationDir: URL, options: [AnyHashable: Any] = [:],
+                                       operationQueue: OperationQueue, reader: @escaping (URL, (any Error)?) -> Void) {
+        nonisolated(unsafe) let reader = reader
+        operationQueue.addOperation { reader(destinationDir.appendingPathComponent("photo.jpg"), nil) }
+        operationQueue.waitUntilAllOperationsAreFinished()
+    }
+}
+
+extension UISerial {
+    @MainActor
+    @Suite(.serialized) final class FilePromiseTests {
+        /// Crashed in 0.10.10: the callback was taken for main-thread code, and it isn't.
+        @Test func promisedFilesReportOffTheMainThread() {
+            DragAndDrop.receive([FakePromise()], in: URL(fileURLWithPath: "/tmp"))
+        }
+    }
+}
+
 extension UISerial {
     @MainActor
     @Suite(.serialized) final class DragAndDropTests {
