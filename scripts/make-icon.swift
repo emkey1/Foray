@@ -15,8 +15,8 @@ func c(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
 func grad(_ colors: [CGColor], _ locs: [CGFloat]? = nil) -> CGGradient { CGGradient(colorsSpace: cs, colors: colors as CFArray, locations: locs)! }
 
 // Palette.
-let teal = (top: UInt32(0x0E7C86), bottom: UInt32(0x18C2AE))
-let navy = UInt32(0x2D2F7A)
+let night = UInt32(0x0B0F18)
+let rimColor = UInt32(0xF3F5FA)
 let folderBack = (UInt32(0xF3C766), UInt32(0xE6A93A)), folderFront = (UInt32(0xFFE29A), UInt32(0xF8C65A))
 
 // Geometry, on a 1024 canvas where the icon square fills the canvas (Icon Composer's layout).
@@ -36,6 +36,17 @@ func render(_ size: Int, _ draw: (CGContext) -> Void) -> NSBitmapImageRep {
 }
 
 // MARK: Layers (each on its own transparent canvas)
+
+/// The background the AOK apps share: near-black with a violet, a plum and a teal glow.
+func drawGlow(_ cg: CGContext) {
+    func spot(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ colors: [CGColor], _ locs: [CGFloat]) {
+        cg.drawRadialGradient(grad(colors, locs), startCenter: CGPoint(x: x, y: y), startRadius: 0,
+                              endCenter: CGPoint(x: x, y: y), endRadius: radius, options: [])
+    }
+    spot(110, 834, 470, [c(0x5A3FB8, 0.95), c(0x5A3FB8, 0.6), c(0x5A3FB8, 0)], [0, 0.45, 1])
+    spot(880, 904, 330, [c(0x7A2F5C, 0.7), c(0x7A2F5C, 0)], [0, 1])
+    spot(900, 164, 560, [c(0x14808F, 0.95), c(0x14808F, 0.65), c(0x14808F, 0)], [0, 0.45, 1])
+}
 
 func drawLens(_ cg: CGContext) {
     let lens = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
@@ -60,7 +71,7 @@ func drawFolder(_ cg: CGContext) {
 }
 
 func drawRim(_ cg: CGContext) {
-    cg.setFillColor(c(navy))
+    cg.setFillColor(c(rimColor))
     // The ring (outer circle minus the lens)…
     let ring = CGMutablePath()
     ring.addEllipse(in: CGRect(x: center.x - radius - rim, y: center.y - radius - rim, width: (radius + rim) * 2, height: (radius + rim) * 2))
@@ -85,10 +96,11 @@ func drawFlat(_ cg: CGContext, dev: Bool) {
     cg.restoreGState()
     cg.saveGState()
     cg.addPath(path); cg.clip()
-    cg.drawLinearGradient(grad([c(teal.top), c(teal.bottom)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
+    cg.setFillColor(c(night)); cg.fill(tile)
     // The layers, scaled from the full canvas into the tile.
     cg.translateBy(x: tile.minX, y: tile.minY)
     cg.scaleBy(x: tile.width / 1024, y: tile.height / 1024)
+    drawGlow(cg)
     cg.saveGState()
     cg.setShadow(offset: CGSize(width: 0, height: -18), blur: 28, color: c(0x000000, 0.35))
     cg.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -104,7 +116,7 @@ func drawFlat(_ cg: CGContext, dev: Bool) {
     cg.restoreGState()
     cg.saveGState()
     cg.addPath(path); cg.clip()
-    cg.drawLinearGradient(grad([c(0xffffff, 0.18), c(0xffffff, 0)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 640), options: [])
+    cg.drawLinearGradient(grad([c(0xffffff, 0.06), c(0xffffff, 0)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 640), options: [])
     if dev {
         cg.setFillColor(c(0xED4D3D, 0.95))
         cg.fill(CGRect(x: 100, y: 120, width: 824, height: 150))
@@ -138,13 +150,13 @@ func makeIcns(dev: Bool) throws {
     print(p.terminationStatus == 0 ? "Resources/\(name).icns" : "iconutil failed for \(name)")
 }
 
-/// The layered icon: fill + three groups (front to back): rim and handle (glass), the folder, the lens.
+/// The layered icon: fill + four groups (front to back): rim and handle (glass), the folder, the lens, the glow.
 func makeLayeredIcon() throws {
     let icon = resources.appendingPathComponent("Foray.icon")
     let assets = icon.appendingPathComponent("Assets")
     try? FileManager.default.removeItem(at: icon)
     try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-    for (file, draw) in [("rim.png", drawRim), ("folder.png", drawFolder), ("lens.png", drawLens)] as [(String, (CGContext) -> Void)] {
+    for (file, draw) in [("rim.png", drawRim), ("folder.png", drawFolder), ("lens.png", drawLens), ("glow.png", drawGlow)] as [(String, (CGContext) -> Void)] {
         try render(1024, draw).representation(using: .png, properties: [:])!.write(to: assets.appendingPathComponent(file))
     }
     func layer(_ name: String, glass: Bool) -> [String: Any] {
@@ -155,11 +167,13 @@ func makeLayeredIcon() throws {
         ["layers": layers, "shadow": ["kind": shadow, "opacity": 0.5], "translucency": ["enabled": true, "value": 0.4]]
     }
     let json: [String: Any] = [
-        "fill": ["automatic-gradient": "extended-srgb:0.05490,0.56471,0.58431,1.00000"],
+        "fill": ["solid": "srgb:0.04314,0.05882,0.09412,1.00000"],
         "groups": [
             group([layer("rim", glass: true)], shadow: "layer-color"),
             group([layer("folder", glass: false)], shadow: "neutral"),
             group([layer("lens", glass: true)], shadow: "neutral"),
+            ["layers": [layer("glow", glass: false)], "shadow": ["kind": "none", "opacity": 0.5],
+             "translucency": ["enabled": false, "value": 0.4]],
         ],
         "supported-platforms": ["squares": ["macOS"]],
     ]
